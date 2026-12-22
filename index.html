@@ -163,6 +163,9 @@ body.small .cards{gap:4px}
 .lamp.on{background:var(--red);box-shadow:0 0 8px var(--red);border-color:#ff9a90}
 
 /* clue card */
+#clueShade{position:absolute;inset:0;z-index:11;background:rgba(5,8,12,.45);display:none}
+#clueShade.on{display:block}
+.tag .ok{display:block;margin:12px auto 0;font-size:16px;font-weight:700;padding:10px 28px;border-radius:4px;border:1px solid #8a6a2a;background:#3a2a12;color:#ffe3b8;font-family:inherit;cursor:pointer}
 #clueCard{position:absolute;left:50%;top:50%;z-index:12;transform:translate(-50%,-46%) rotate(-1.2deg);width:430px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #clueCard.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) rotate(-1.2deg)}
 .tag{background:linear-gradient(180deg,#e9e1cc,#d9cfb5);color:#2a2418;border-radius:3px;padding:16px 20px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6);position:relative}
@@ -237,7 +240,8 @@ body.small .cards{gap:4px}
   <div id="dim"></div>
   <svg id="leader" width="1280" height="800"></svg>
   <div id="panel" class="panel"></div>
-  <div id="clueCard"><div class="tag"><div class="no" id="ccNo">회수 단서 01</div><div class="tx" id="ccTx"></div><div class="ft"><span id="ccSrc"></span><span>클릭 또는 E로 닫기</span></div></div></div>
+  <div id="clueCard"><div class="tag"><div class="no" id="ccNo">회수 단서 01</div><div class="tx" id="ccTx"></div><div class="ft"><span id="ccSrc"></span><span>화면을 누르거나 E로 닫기</span></div><button class="ok" id="ccOk">확인</button></div></div>
+  <div id="clueShade"></div>
   <div id="alarmBanner">⚠ 순찰 드론 경보<small>잘못된 고정 해제 2회 — 화물실 입구로 강제 복귀합니다</small></div>
   <div id="fade"></div>
   <div id="win"><div class="wbox">
@@ -675,7 +679,7 @@ function drawCrate(c){ // 매달린 화물 + 줄 + 로드셀
   const x=712,y=452,w=96,d=48,z0=50,z1=126;
   const sway=Math.sin(T*.9)*1.5;
   // 바닥 그림자 (떠 있으니 흐리게)
-  const sp=P(760,478,0);c.save();c.filter='blur(6px)';c.fillStyle='rgba(0,0,0,.33)';c.beginPath();c.ellipse(sp[0]+6,sp[1]+4,52,16,0,0,7);c.fill();c.restore();
+  const sp=P(760,478,0);c.save();c.fillStyle='rgba(0,0,0,.33)';c.beginPath();c.ellipse(sp[0]+6,sp[1]+4,52,16,0,0,7);c.fill();c.restore();
   c.save();c.translate(sway,0);
   // 줄 (트롤리 → 로드셀 → 화물)
   const top=P(760,476,230),cell=P(760,476,176),hook=P(760,476,z1+6);
@@ -760,7 +764,7 @@ function drawStack(c){
 function drawBarrels(c){
   for(const [x,y] of [[140,692],[176,700],[150,734]]){
     const r=17,h=58;const b=P(x,y,0),t=P(x,y,h);
-    c.save();c.filter='blur(4px)';c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(b[0]+5,b[1]+3,r+3,9,0,0,7);c.fill();c.restore();
+    c.save();c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(b[0]+5,b[1]+3,r+3,9,0,0,7);c.fill();c.restore();
     c.fillStyle=gradV(c,t[1],b[1],['#3d6b8c','#2c4f69']);
     c.beginPath();c.moveTo(b[0]-r,b[1]);c.lineTo(t[0]-r,t[1]);c.lineTo(t[0]+r,t[1]);c.lineTo(b[0]+r,b[1]);c.ellipse(b[0],b[1],r,8,0,0,Math.PI);c.closePath();c.fill();
     for(const k of [.3,.7]){const q=P(x,y,h*k);c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=2;c.beginPath();c.ellipse(q[0],q[1],r,8,0,0,Math.PI);c.stroke();}
@@ -794,7 +798,7 @@ function drawBeam(c){
 function drawPlayer(c){
   const {x,y}=pl;const sw=pl.moving?Math.sin(pl.walk*11):0;const bob=pl.moving?Math.abs(Math.sin(pl.walk*11))*1.6:0;
   // 접지 그림자
-  c.save();c.filter='blur(2px)';c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(x+3,y+1,15,6,0,0,7);c.fill();c.restore();
+  c.save();c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(x+3,y+1,15,6,0,0,7);c.fill();c.restore();
   const f=pl.face;
   // 다리
   c.fillStyle='#2b3138';
@@ -887,6 +891,7 @@ function render(){
 const keys={};
 function update(dt){
   T+=dt;
+  snapAcc+=dt;if(snapAcc>.5){snapAcc=0;saveProgress();}
   droneUpdate(dt);
   if(ROOM===2) update2(dt);
   if(ROOM===3) update3(dt);
@@ -908,12 +913,13 @@ function update(dt){
       pl.walk+=dt;hideCtrlHint();
     }
     near=findNear();
-    $('actBtn').style.display=near?'block':'none';
+    $('actBtn').style.display=near?'block':'none';$('actBtn').querySelector('b').textContent='E';
     if(near)$('actBtn').querySelector('span').textContent=near.label;
     if(ROOM===1&&S.doorT>=1&&pl.y<232&&!S.escaped){S.escaped=true;roomClear(1);}
     if(ROOM===2&&R2.doorT>=1&&pl.y<232&&!R2.escaped){R2.escaped=true;roomClear(2);}
     if(ROOM===3&&R3.doorT>=1&&pl.y<232&&!R3.escaped){R3.escaped=true;roomClear(3);}
-  } else {pl.moving=false;$('actBtn').style.display='none';}
+  } else {pl.moving=false;
+    if(phase==='clue'){$('actBtn').style.display='block';$('actBtn').querySelector('b').textContent='✓';$('actBtn').querySelector('span').textContent='확인 (쪽지 닫기)';}else $('actBtn').style.display='none';}
   if(phase==='alarm'){
     alarmT+=dt;
     if(alarmT>3.4&&alarmT-dt<=3.4)$('fade').style.opacity=1;
@@ -964,9 +970,9 @@ function toast(msg,ms=3200,hint=false){const t=$('toast');t.textContent=msg;t.cl
 let ccPrev='play';
 function showClue(i,isNew){
   $('ccNo').textContent=(isNew?'새 단서 ':'단서 ')+'0'+i+' / 03';$('ccTx').textContent=CLUES[i];$('ccSrc').textContent=CSRC[i];
-  ccPrev=phase==='clue'?ccPrev:phase;phase='clue';$('clueCard').classList.add('on');if(isNew)sfx('clue');
+  ccPrev=phase==='clue'?ccPrev:phase;phase='clue';$('clueCard').classList.add('on');$('clueShade').classList.add('on');if(isNew)sfx('clue');
 }
-function closeClue(){$('clueCard').classList.remove('on');phase=ccPrev==='clue'?'play':ccPrev;}
+function closeClue(){$('clueCard').classList.remove('on');$('clueShade').classList.remove('on');if(phase==='clue')phase=ccPrev==='clue'?'play':ccPrev;}
 function giveClue(i){S['clue'+i]=true;updateHUD();setGoal();showClue(i,true);}
 let ctrlHidden=false;function hideCtrlHint(){if(ctrlHidden)return;ctrlHidden=true;setTimeout(()=>{$('ctrlHint').style.opacity=0;$('intro').style.opacity=0;},2500);}
 
@@ -1553,7 +1559,7 @@ function drawConsole2(c){
 function drawTanks(c){
   for(const [x,y,col,lb] of [[1080,668,'#3f7a5c','N₂'],[1120,676,'#e2e6e8','O₂'],[1092,722,'#3f6f8f','He'],[1138,728,'#3f7a5c','N₂']]){
     const r=17,h=96;const b=P(x,y,0),t=P(x,y,h);
-    c.save();c.filter='blur(4px)';c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(b[0]+5,b[1]+3,r+3,9,0,0,7);c.fill();c.restore();
+    c.save();c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(b[0]+5,b[1]+3,r+3,9,0,0,7);c.fill();c.restore();
     c.fillStyle=col;c.beginPath();c.moveTo(b[0]-r,b[1]);c.lineTo(t[0]-r,t[1]);c.lineTo(t[0]+r,t[1]);c.lineTo(b[0]+r,b[1]);c.ellipse(b[0],b[1],r,8,0,0,Math.PI);c.closePath();c.fill();
     c.fillStyle='rgba(255,255,255,.12)';c.fillRect(t[0]-r+4,t[1],5,b[1]-t[1]);
     c.fillStyle=col;c.beginPath();c.ellipse(t[0],t[1],r,8,0,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=1.2;c.stroke();
@@ -1663,7 +1669,7 @@ function updateHUD2(){
 }
 function showCard(no,html,src,isNew){
   $('ccNo').textContent=no;$('ccTx').innerHTML=html;$('ccSrc').textContent=src;
-  ccPrev=phase==='clue'?ccPrev:phase;phase='clue';$('clueCard').classList.add('on');if(isNew)sfx('clue');
+  ccPrev=phase==='clue'?ccPrev:phase;phase='clue';$('clueCard').classList.add('on');$('clueShade').classList.add('on');if(isNew)sfx('clue');
 }
 function giveNote2(i){R2['note'+i]=true;updateHUD();setGoal();showCard('새 쪽지 0'+i+' / 03',NOTE2[i],NSRC2[i],true);}
 function showMark2(i){const first=!R2['mark'+i];R2['mark'+i]=true;updateHUD();setGoal();
@@ -2350,7 +2356,7 @@ function buildBox3(){
    경보 · 출구 · 탈출
    ========================================================= */
 function alarm(){
-  $('clueCard').classList.remove('on');$('clueLog').classList.remove('on');
+  $('clueCard').classList.remove('on');$('clueShade').classList.remove('on');$('clueLog').classList.remove('on');
   $('alarmBanner').innerHTML=ROOM===1?'⚠ 순찰 드론 경보<small>잘못된 고정 해제 2회 — 화물실 입구로 강제 복귀합니다</small>':ROOM===2?'⚠ 순찰 드론 경보<small>잘못된 기록 제출 2회 — 공기 제어실 입구로 강제 복귀합니다</small>':'⚠ 순찰 드론 경보<small>잘못된 위상 입력 2회 — 천체 관측실 입구로 강제 복귀합니다</small>';
   phase='alarm';alarmT=0;sfx('alarm');$('alarmBanner').style.display='block';drone.x=ROOM===1?900:ROOM===2?90:520;
 }
@@ -2387,10 +2393,31 @@ function showFrag(on){const f=$('frag');if(!on){f.classList.remove('on');f.inner
   if(SAVE&&SAVE.id==='0000'){f.innerHTML=`<div class="fk">교사용 · 메시지 조각 6개 전체</div><div class="all">${FRAG.map(t=>`<span>${t}</span>`).join('')}</div><div class="fd">학생에게는 반·번호에 따라 섞인 순서로 이 중 한 조각만 보여요. (번호 6명 묶음마다 6조각이 모두 들어감)</div>`;}
   else{const i=fragIndex(SAVE?SAVE.id:'01');f.innerHTML=`<div class="fk">메시지 조각 발견</div><div class="fp">${FRAG[i]}</div><div class="fd">우리 반 친구들이 찾은 조각을 모두 모으면 한 문장이 완성돼요.<br>조각은 모두 6가지. 같은 조각을 가진 친구도 있어요.</div>`;}
   f.classList.add('on');}
+const PKEYS={1:['p1','clue1','p2','clue2','p3','cFloat','clue3','boxOpen','key','wrong','hint'],
+  2:['s1','note1','mark1','tested1','s2','note2','mark2','s3','note3','mark3','wrong','hint','safeOpen','key'],
+  3:['s1','note1','mark1','s2','note2','mark2','s3','note3','mark3','wrong','hint','boxOpen','key']};
+function roomState(n){return n===1?S:n===2?R2:R3;}
+let lastSnap='',snapAcc=0;
+function saveProgress(){
+  if(!SAVE||phase==='entry'||phase==='win'||phase==='alarm')return;
+  const st=roomState(ROOM),o={room:ROOM,st:{}};for(const k of PKEYS[ROOM])o.st[k]=st[k];
+  const j=JSON.stringify(o);if(j!==lastSnap){lastSnap=j;SAVE.progress=o;writeSave();}
+}
+function applyProgress(n){
+  if(!SAVE||!SAVE.progress||SAVE.progress.room!==n)return false;
+  const st=roomState(n),p=SAVE.progress.st||{};for(const k of PKEYS[n])if(k in p)st[k]=p[k];
+  if(n===1){if(S.p1)S.coverT=1;if(S.p2)S.slideT=1;if(S.p3)S.cFloat=true;}
+  if(n===2){if(R2.s1){R2.drawerT=1;R2.tested1=true;}if(R2.s2){R2.coverT=1;R2.temp=50;}if(R2.s3)R2.panelT=1;if(R2.safeOpen)R2.safeT=1;}
+  if(n===3){if(R3.s1)R3.scopeT=1;if(R3.s2)R3.shutT=1;if(R3.s3)R3.boardT=1;if(R3.boxOpen)R3.boxT=1;}
+  return true;
+}
+function progressText(sv,n){if(!sv.progress||sv.progress.room!==n)return '';const p=sv.progress.st||{};
+  const c=n===1?['clue1','clue2','clue3']:['note1','note2','note3'];const k=c.filter(x=>p[x]).length;
+  return k||p.p1||p.s1?`<br><span style="color:#7fe8dc">이 구역에서 모은 단서 ${k}/3 — 푼 곳부터 이어서 해요.</span>`:'';}
 let nextRoom=1;
 function roomClear(n){
   phase='win';sfx('ok');$('intro').style.opacity=0;clearTimeout(showIntro.t);
-  if(SAVE){SAVE.cleared=Math.max(SAVE.cleared||0,n);writeSave();updateWho();}
+  if(SAVE){SAVE.cleared=Math.max(SAVE.cleared||0,n);SAVE.progress=null;lastSnap='';writeSave();updateWho();}
   $('winK').textContent='격리 03 · 구역 '+n+' 해제';
   $('winH').textContent=ROOMINFO[n].name+' 통과!';
   $('winP').textContent=n===1?'격리문 너머 복도로 빠져나왔다. 다음 구역의 문이 보인다.':'출구 너머로 빠져나왔다. 진행 기록이 이 기기에 저장되었다.';
@@ -2404,17 +2431,18 @@ function roomClear(n){
 }
 $('restart').onclick=()=>{$('win').classList.remove('on');startRoom(nextRoom);};
 function showIntro(a,b){$('intro').querySelector('.t2').textContent=a;$('intro').querySelector('.t3').textContent=b;$('intro').style.opacity=1;clearTimeout(showIntro.t);showIntro.t=setTimeout(()=>{$('intro').style.opacity=0;},7000);}
-function startRoom(n){
-  ROOM=n;closePanel(true);$('clueCard').classList.remove('on');$('clueLog').classList.remove('on');
+function startRoom(n,resume){
+  ROOM=n;closePanel(true);$('clueCard').classList.remove('on');$('clueShade').classList.remove('on');$('clueLog').classList.remove('on');
   if(n===1){initState(false);buildBG();buildWall();}else if(n===2){initR2(false);buildBG2();buildWall2();}else{initR3(false);buildBG3();buildWall3();}
-  drone.phase=6;updateHUD();setGoal();phase='play';showIntro(...ROOMINFO[n].intro);
+  const restored=resume&&applyProgress(n);if(!restored&&SAVE){SAVE.progress=null;lastSnap='';writeSave();}
+  drone.phase=6;updateHUD();setGoal();if(restored)setTimeout(()=>toast('저장된 진행 상황을 불러왔어요. 이 구역 입구에서 이어서 해요.',4500,true),600);phase='play';showIntro(...ROOMINFO[n].intro);
 }
 function updateWho(){const w=$('who');if(!SAVE){w.style.display='none';return;}w.style.display='block';w.textContent=`${SAVE.id} ${SAVE.name} · 통과 ${SAVE.cleared||0}/3`;}
 function showEntry(){
   phase='entry';$('entry').classList.add('on');const sv=loadSave();
   if(sv){$('eNew').style.display='none';$('eCont').style.display='block';
     const nx=Math.min((sv.cleared||0)+1,3);
-    $('eWho').innerHTML=`<b>${sv.id} ${sv.name}</b> 대원의 기록이 있어요.<br>통과한 구역: ${sv.cleared?Array.from({length:sv.cleared},(_,i)=>ROOMINFO[i+1].name).join(', '):'없음'}<br>${(sv.cleared||0)>=3?'세 구역을 모두 탈출했어요!':ROOMINFO[nx].name+'부터 이어서 시작해요.'}`;
+    $('eWho').innerHTML=`<b>${sv.id} ${sv.name}</b> 대원의 기록이 있어요.<br>통과한 구역: ${sv.cleared?Array.from({length:sv.cleared},(_,i)=>ROOMINFO[i+1].name).join(', '):'없음'}<br>${(sv.cleared||0)>=3?'세 구역을 모두 탈출했어요!':ROOMINFO[nx].name+'부터 이어서 시작해요.'+progressText(sv,nx)}`;
   }else{$('eNew').style.display='block';$('eCont').style.display='none';$('ePick').style.display='none';setTimeout(()=>{try{$('eId').focus();}catch(e){}},50);}
 }
 $('eGo').onclick=()=>{const id=$('eId').value.trim(),nm=$('eName').value.trim();
@@ -2424,7 +2452,7 @@ $('eGo').onclick=()=>{const id=$('eId').value.trim(),nm=$('eName').value.trim();
   SAVE={id,name:nm,cleared:0,started:Date.now()};writeSave();updateWho();$('entry').classList.remove('on');sfx('click');startRoom(1);};
 ['eId','eName'].forEach(k=>$(k).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('eGo').click();}}));
 $('eResume').onclick=()=>{SAVE=loadSave();updateWho();$('entry').classList.remove('on');sfx('click');
-  if((SAVE.cleared||0)>=3){roomClear(3);}else startRoom(Math.min((SAVE.cleared||0)+1,3));};
+  if((SAVE.cleared||0)>=3){roomClear(3);}else startRoom(Math.min((SAVE.cleared||0)+1,3),true);};
 document.querySelectorAll('#ePick [data-room]').forEach(b=>b.onclick=()=>{const n=+b.dataset.room;
   SAVE={id:'0000',name:$('eName').value.trim()||'교사',cleared:n-1,teacher:true};writeSave();updateWho();
   $('ePick').style.display='none';$('entry').classList.remove('on');sfx('click');startRoom(n);});
@@ -2471,7 +2499,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 $('actBtn').onclick=interact;
-$('clueCard').onclick=closeClue;
+$('clueCard').onclick=closeClue;$('clueShade').onclick=closeClue;$('ccOk').onclick=e=>{e.stopPropagation();closeClue();};
 $('clueBtn').onclick=()=>{updateHUD();$('clueLog').classList.toggle('on');};
 function fsOn(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
 function fsLabel(){$('fsBtn').textContent=fsOn()?'⛶ 창 모드':'⛶ 전체 화면';}
@@ -2481,7 +2509,7 @@ $('fsBtn').onclick=()=>{const d=document.documentElement;
 document.addEventListener('fullscreenchange',()=>{fsLabel();fit();});document.addEventListener('webkitfullscreenchange',()=>{fsLabel();fit();});
 $('muteBtn').onclick=()=>{muted=!muted;$('muteBtn').textContent=muted?'소리 끔':'소리 켬';};
 document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;
-  const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}};
+  const on=e=>{e.preventDefault();if(phase==='clue'){closeClue();return;}keys[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}};
   const off=()=>{keys[k]=false;b.classList.remove('on');};
   b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));
   b.addEventListener('contextmenu',e=>e.preventDefault());});
@@ -2497,7 +2525,7 @@ addEventListener('resize',fit);fit();
    ========================================================= */
 initState(false);initR2(false);initR3(false);buildBG();buildWall();updateHUD();setGoal();showEntry();
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop);}
+function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;try{update(dt);render();}catch(e){console.error(e);}}
 requestAnimationFrame(loop);
 $('intro').style.opacity=0;
 
