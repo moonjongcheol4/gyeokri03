@@ -244,6 +244,7 @@ body.small .cards{gap:4px}
   <div id="clueShade"></div>
   <div id="alarmBanner">⚠ 순찰 드론 경보<small>잘못된 고정 해제 2회 — 화물실 입구로 강제 복귀합니다</small></div>
   <div id="fade"></div>
+  <div id="errbox" style="position:absolute;left:12px;bottom:12px;z-index:40;display:none;max-width:560px;font-size:12px;background:rgba(60,10,10,.9);color:#ffd8d3;border:1px solid #ff5d52;padding:6px 10px;border-radius:3px"></div>
   <div id="win"><div class="wbox">
     <div class="k" id="winK"></div>
     <h1 id="winH"></h1>
@@ -254,7 +255,7 @@ body.small .cards{gap:4px}
     <div class="next" id="winNext"></div>
   </div></div>
   <div id="entry"><div class="ebox">
-    <div class="k">격리 03 · 관측소 탈출</div><h2>출입 단말 — 대원 등록</h2>
+    <div class="k">격리 03 · 관측소 탈출</div><h2>출입 단말 — 대원 등록</h2><div style="position:absolute;right:14px;top:12px;font-size:11px;color:#5d6f7c">버전 12.23</div>
     <div id="eNew"><label>학번<input id="eId" inputmode="numeric" maxlength="6" placeholder="예: 10203" autocomplete="off"></label>
       <label>이름<input id="eName" maxlength="10" placeholder="이름" autocomplete="off"></label>
       <button class="btn go" id="eGo">입장하기</button><div class="emsg" id="eMsg"></div>
@@ -359,6 +360,9 @@ function blocked(x,y){
 /* =========================================================
    정적 레이어 (바닥/벽) — 한 번만 그려 둔다
    ========================================================= */
+function bakePools(list,col){const c=bgL.getContext('2d');c.save();c.beginPath();c.rect(FL,FT,FR-FL,FB-FT);c.clip();c.globalCompositeOperation='screen';
+  for(const [x,y,r,a] of list){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);}c.restore();}
+let vigL=null;function vignette(c){if(!vigL){vigL=document.createElement('canvas');vigL.width=W;vigL.height=H;const v=vigL.getContext('2d');const g=v.createRadialGradient(W/2,H/2,300,W/2,H/2,820);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.42)');v.fillStyle=g;v.fillRect(0,0,W,H);}c.drawImage(vigL,0,0);}
 function mk(){const c=document.createElement('canvas');c.width=W;c.height=H;return c;}
 const bgL=mk(),wallL=mk();
 function treadPattern(c){
@@ -486,6 +490,7 @@ function buildBG(){
   const ao=c.createLinearGradient(FL,0,FL+40,0);ao.addColorStop(0,'rgba(0,0,0,.35)');ao.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao;c.fillRect(FL,FT,40,FB-FT);
   const ao2=c.createLinearGradient(FR,0,FR-40,0);ao2.addColorStop(0,'rgba(0,0,0,.35)');ao2.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao2;c.fillRect(FR-40,FT,40,FB-FT);
   const ao3=c.createLinearGradient(0,FT,0,FT+40);ao3.addColorStop(0,'rgba(0,0,0,.32)');ao3.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao3;c.fillRect(FL,FT,FR-FL,40);
+  bakePools([[330,470,260,.10],[760,560,280,.11],[1010,420,230,.09],[560,330,200,.06],[300,700,180,.06]],'205,225,240');
 }
 
 function wallPath(c){ // 북쪽 벽(구멍 두 개)
@@ -638,8 +643,6 @@ function wallDynamic(c){
 function floorLights(c){
   c.save();c.beginPath();c.rect(FL,FT,FR-FL,FB-FT);c.clip();
   c.globalCompositeOperation='screen';
-  for(const [x,y,r,a] of [[330,470,260,.10],[760,560,280,.11],[1010,420,230,.09],[560,330,200,.06],[300,700,180,.06]]){
-    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(205,225,240,${a})`);g.addColorStop(1,'rgba(205,225,240,0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);}
   // 문 아래 틈 빛 (드론)
   if(drone.x>0){const k=clamp(1-Math.abs(drone.x-1040)/170,0,1);
     if(k>0&&S.doorT<1){const g=c.createLinearGradient(0,FT,0,FT+80);g.addColorStop(0,phase==='alarm'?`rgba(255,90,80,${.5*k})`:`rgba(255,240,205,${.38*k})`);g.addColorStop(1,'rgba(255,240,205,0)');
@@ -652,8 +655,8 @@ function floorLights(c){
 
 /* ---- 엔티티들 ---- */
 function shadowRect(c,x,y,w,d,a=.4,blur=14){
-  c.save();c.shadowColor=`rgba(0,0,0,${a})`;c.shadowBlur=blur;c.shadowOffsetX=6;c.shadowOffsetY=4;
-  c.fillStyle=`rgba(0,0,0,${a*.6})`;c.fillRect(x+3,y+3,w,d);c.restore();
+  c.fillStyle=`rgba(0,0,0,${a*.35})`;c.fillRect(x+1,y+1,w+12,d+8);
+  c.fillStyle=`rgba(0,0,0,${a*.45})`;c.fillRect(x+4,y+3,w+4,d+3);
 }
 function drawContainer(c){
   const x=contX(),y=CONT.y,w=CONT.w,d=CONT.d,h=CONT.h;
@@ -879,7 +882,7 @@ function render(){
   for(const e of ents) e.f(c);
   drawBeam(c);
   // 은은한 비네팅
-  const v=c.createRadialGradient(W/2,H/2,300,W/2,H/2,820);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.42)');c.fillStyle=v;c.fillRect(0,0,W,H);
+  vignette(c);
   // 경보: 가장자리만 붉게, 느리게
   if(phase==='alarm'){const a=.10+.08*Math.sin(T*4);const g=c.createRadialGradient(W/2,H/2,320,W/2,H/2,800);g.addColorStop(0,'rgba(255,60,50,0)');g.addColorStop(1,`rgba(255,60,50,${a+.1})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
   if(phase==='play'&&near) drawPrompt(c,near);
@@ -932,7 +935,7 @@ function update(dt){
       setTimeout(()=>toast(ht,7000,true),700);
     }
   }
-  if(panel.upd) panel.upd(dt);
+  if(panel.upd){try{panel.upd(dt);}catch(e){report(e);}}
 }
 
 /* =========================================================
@@ -1000,7 +1003,7 @@ const panel={id:null,upd:null,lock:false,tok:null};
 const pEl=$('panel');
 let SCALE=1;
 function openPanel(id){
-  phase='panel';panel.id=id;panel.lock=false;panel.tok={};sfx('click');document.body.classList.add('locked');
+  phase='panel';panel.id=id;panel.lock=false;panel.tok={};bgDrawn=false;sfx('click');document.body.classList.add('locked');
   const anchor={p1:[800,360],p2:[153,380],p3:[244,190],p21:[196,470],p22:[630,300],p23:[1128,290],safe:[1030,240],p31:[370,470],p32:[810,450],p33:[1034,540],box3:[1030,240]}[id];
   const ap=P(anchor[0],anchor[1],60);
   // 화면이 작으면 패널만 조금 더 크게 (글자·버튼이 너무 작아지지 않게)
@@ -1017,6 +1020,7 @@ function openPanel(id){
   $('leader').innerHTML=`<path d="M${ex} ${ey} L${(ex+ap[0])/2} ${ey} L${ap[0]} ${ap[1]}" fill="none" stroke="rgba(79,216,208,.7)" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="${ap[0]}" cy="${ap[1]}" r="7" fill="none" stroke="#4fd8d0" stroke-width="2"/><circle cx="${ap[0]}" cy="${ap[1]}" r="2.5" fill="#4fd8d0"/>`;
 }
 function closePanel(force){
+  bgDrawn=false;
   if(panel.lock&&!force) return; // 판정 처리 중에는 닫히지 않음
   pEl.classList.remove('on');$('dim').classList.remove('on');$('leader').innerHTML='';
   panel.upd=null;panel.id=null;panel.lock=false;panel.tok=null;if(phase==='panel')phase='play';
@@ -1233,7 +1237,7 @@ function buildP3(){
   $('p3ok').onclick=()=>{
     if(!pick||busy)return;busy=true;btns.forEach(b=>b.disabled=true);$('p3ok').disabled=true;const b=B[pick];
     sfx('click');
-    if(pick==='C'){b.mode='rising';S.p3=true;panel.lock=true;msg('C 상자의 고정을 풀었다…');return;}
+    if(pick==='C'){b.mode='rising';b.riseAt=performance.now();S.p3=true;panel.lock=true;setTimeout(()=>{if(panel.lock&&S.p3&&!S.cFloat){S.cFloat=true;S.clue3=true;panel.lock=false;updateHUD();setGoal();if(panel.id==='p3'){closePanel(true);toast('C 상자가 떠올랐다. 수조를 다시 조사해 상자를 열자.');}}},9000);msg('C 상자의 고정을 풀었다…');return;}
     if(pick==='A'){b.mode='sinking';msg('A 상자: 무게 8 N이 부력 6 N보다 커서 <b>가라앉았다.</b>','bad');}
     if(pick==='B'){b.mode='stay';msg('B 상자: 무게 6 N과 부력 6 N이 같아 <b>떠오르지 않고 그 자리에 머문다.</b>','bad');}
     S.wrong++;lamps();sfx('bad');
@@ -1256,7 +1260,7 @@ function buildP3(){
       if(b.mode==='rising'){const dist=b.y-floatY;
         if(dist>40){b.v=Math.min(b.v+120*dt,95);b.y-=b.v*dt;}else{b.y+=(floatY-b.y)*Math.min(1,dt*2.4);}
         if(b.y-BS/2<WT&&ripple<0)ripple=0;
-        if(Math.abs(b.y-floatY)<.6){b.y=floatY;b.mode='float';S.cFloat=true;S.clue3=true;panel.lock=false;updateHUD();setGoal();sfx('clue');
+        if(Math.abs(b.y-floatY)<.6||(b.riseAt&&performance.now()-b.riseAt>5000)){b.y=floatY;b.mode='float';S.cFloat=true;S.clue3=true;panel.lock=false;updateHUD();setGoal();sfx('clue');
           msg('C 상자가 떠올라 일부가 물 위로 나왔다. 뜬 상태에서는 <b>잠긴 부피가 줄어 부력이 4 N</b>이 되어 무게 4 N과 같아졌다. — 단서 3 기록: <b>회수 대상으로 확인: C 상자</b>','ok');
           toast('단서 3/3 기록 — 회수 대상으로 확인: C 상자');afterFloat();}
       }
@@ -1407,6 +1411,7 @@ function buildBG2(){
   const ao=c.createLinearGradient(FL,0,FL+40,0);ao.addColorStop(0,'rgba(0,0,0,.35)');ao.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao;c.fillRect(FL,FT,40,FB-FT);
   const ao2=c.createLinearGradient(FR,0,FR-40,0);ao2.addColorStop(0,'rgba(0,0,0,.35)');ao2.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao2;c.fillRect(FR-40,FT,40,FB-FT);
   const ao3=c.createLinearGradient(0,FT,0,FT+40);ao3.addColorStop(0,'rgba(0,0,0,.32)');ao3.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao3;c.fillRect(FL,FT,FR-FL,40);
+  bakePools([[300,480,240,.09],[640,560,260,.10],[980,420,230,.09],[630,330,200,.06]],'190,235,240');
 }
 function buildWall2(){
   const c=wallL.getContext('2d');c.clearRect(0,0,W,H);
@@ -1610,7 +1615,6 @@ function wallDynamic2(c){
 }
 function floorLights2(c){
   c.save();c.beginPath();c.rect(FL,FT,FR-FL,FB-FT);c.clip();c.globalCompositeOperation='screen';
-  for(const [x,y,r,a] of [[300,480,240,.09],[640,560,260,.10],[980,420,230,.09],[630,330,200,.06]]){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(190,235,240,${a})`);g.addColorStop(1,'rgba(190,235,240,0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);}
   if(drone.x>0&&R2.doorT<1){const k=clamp(1-Math.abs(drone.x-230)/170,0,1);if(k>0){const g=c.createLinearGradient(0,FT,0,FT+80);g.addColorStop(0,phase==='alarm'?`rgba(255,90,80,${.5*k})`:`rgba(255,240,205,${.38*k})`);g.addColorStop(1,'rgba(255,240,205,0)');c.fillStyle=g;c.beginPath();c.moveTo(166,FT);c.lineTo(294,FT);c.lineTo(330,FT+80);c.lineTo(130,FT+80);c.closePath();c.fill();}}
   if(R2.doorT>0){const k=ease(clamp(R2.doorT,0,1));const g=c.createLinearGradient(0,FT,0,FT+230);g.addColorStop(0,`rgba(255,226,170,${.45*k})`);g.addColorStop(1,'rgba(255,226,170,0)');c.fillStyle=g;c.beginPath();c.moveTo(230-70*k,FT);c.lineTo(230+70*k,FT);c.lineTo(230+140*k,FT+230);c.lineTo(230-140*k,FT+230);c.closePath();c.fill();}
   c.restore();
@@ -1626,7 +1630,7 @@ function render2(){
   const ents=[{y:502,f:drawCyl},{y:712,f:drawFlange},{y:330,f:drawHeater},{y:310,f:drawConsole2},{y:752,f:drawTanks},{y:682,f:drawCompressor},{y:560,f:drawCabinets2},{y:pl.y,f:drawPlayer}];
   if(R2.panelT>0){const [,py]=panelPos();ents.push({y:py+16,f:drawMovedPanel});}
   ents.sort((a,b)=>a.y-b.y);for(const e of ents)e.f(c);
-  const v=c.createRadialGradient(W/2,H/2,300,W/2,H/2,820);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.42)');c.fillStyle=v;c.fillRect(0,0,W,H);
+  vignette(c);
   if(phase==='alarm'){const a=.10+.08*Math.sin(T*4);const g=c.createRadialGradient(W/2,H/2,320,W/2,H/2,800);g.addColorStop(0,'rgba(255,60,50,0)');g.addColorStop(1,`rgba(255,60,50,${a+.1})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
   if(phase==='play'&&near) drawPrompt(c,near);
 }
@@ -1957,6 +1961,7 @@ function buildBG3(){
   const ao=c.createLinearGradient(FL,0,FL+40,0);ao.addColorStop(0,'rgba(0,0,0,.35)');ao.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao;c.fillRect(FL,FT,40,FB-FT);
   const ao2=c.createLinearGradient(FR,0,FR-40,0);ao2.addColorStop(0,'rgba(0,0,0,.35)');ao2.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao2;c.fillRect(FR-40,FT,40,FB-FT);
   const ao3=c.createLinearGradient(0,FT,0,FT+40);ao3.addColorStop(0,'rgba(0,0,0,.32)');ao3.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ao3;c.fillRect(FL,FT,FR-FL,40);
+  bakePools([[360,480,230,.08],[600,640,260,.10],[960,440,230,.08]],'190,185,255');
 }
 function buildWall3(){
   const c=wallL.getContext('2d');c.clearRect(0,0,W,H);
@@ -2111,7 +2116,6 @@ function wallDynamic3(c){
 }
 function floorLights3(c){
   c.save();c.beginPath();c.rect(FL,FT,FR-FL,FB-FT);c.clip();c.globalCompositeOperation='screen';
-  for(const [x,y,r,a] of [[360,480,230,.08],[600,640,260,.10],[960,440,230,.08]]){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(190,185,255,${a})`);g.addColorStop(1,'rgba(190,185,255,0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);}
   if(drone.x>0&&R3.doorT<1){const k=clamp(1-Math.abs(drone.x-650)/170,0,1);if(k>0){const g=c.createLinearGradient(0,FT,0,FT+80);g.addColorStop(0,phase==='alarm'?`rgba(255,90,80,${.5*k})`:`rgba(255,240,205,${.38*k})`);g.addColorStop(1,'rgba(255,240,205,0)');c.fillStyle=g;c.beginPath();c.moveTo(586,FT);c.lineTo(714,FT);c.lineTo(750,FT+80);c.lineTo(550,FT+80);c.closePath();c.fill();}}
   if(R3.shutT>0){const g=c.createLinearGradient(0,FT,0,FT+160);g.addColorStop(0,`rgba(150,160,255,${.25*R3.shutT})`);g.addColorStop(1,'rgba(150,160,255,0)');c.fillStyle=g;c.fillRect(160,FT,240,160);}
   if(R3.doorT>0){const k=ease(clamp(R3.doorT,0,1));const g=c.createLinearGradient(0,FT,0,FT+260);g.addColorStop(0,`rgba(255,226,170,${.5*k})`);g.addColorStop(1,'rgba(255,226,170,0)');c.fillStyle=g;c.beginPath();c.moveTo(650-70*k,FT);c.lineTo(650+70*k,FT);c.lineTo(650+150*k,FT+260);c.lineTo(650-150*k,FT+260);c.closePath();c.fill();}
@@ -2128,7 +2132,7 @@ function render3(){
   wallDynamic3(c);floorLights3(c);
   const ents=[{y:494,f:drawScope},{y:490,f:drawTable},{y:582,f:drawConsole3},{y:490,f:drawShelf3},{y:748,f:drawCrates3},{y:632,f:drawProjector},{y:345,f:drawBoard},{y:pl.y,f:drawPlayer}];
   ents.sort((a,b)=>a.y-b.y);for(const e of ents)e.f(c);
-  const v=c.createRadialGradient(W/2,H/2,300,W/2,H/2,820);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.42)');c.fillStyle=v;c.fillRect(0,0,W,H);
+  vignette(c);
   if(phase==='alarm'){const a=.10+.08*Math.sin(T*4);const g=c.createRadialGradient(W/2,H/2,320,W/2,H/2,800);g.addColorStop(0,'rgba(255,60,50,0)');g.addColorStop(1,`rgba(255,60,50,${a+.1})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
   if(phase==='play'&&near) drawPrompt(c,near);
 }
@@ -2525,7 +2529,14 @@ addEventListener('resize',fit);fit();
    ========================================================= */
 initState(false);initR2(false);initR3(false);buildBG();buildWall();updateHUD();setGoal();showEntry();
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;try{update(dt);render();}catch(e){console.error(e);}}
+let bgDrawn=false;
+function report(e){try{console.error(e);const b=$('errbox');b.textContent='오류: '+(e&&e.message?e.message:e)+' (사진 찍어 선생님께)';b.style.display='block';clearTimeout(report.t);report.t=setTimeout(()=>b.style.display='none',8000);}catch(_){}}
+function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+  try{update(dt);}catch(e){report(e);}
+  const still=(phase==='panel'&&$('panel').classList.contains('on'))||phase==='win';
+  if(still&&bgDrawn) return; // 뒤 화면은 마지막 그림 그대로 (느린 기기 보호)
+  try{render();bgDrawn=still;}catch(e){report(e);}
+}
 requestAnimationFrame(loop);
 $('intro').style.opacity=0;
 
