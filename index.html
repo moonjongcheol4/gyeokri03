@@ -106,6 +106,14 @@ body.rotok #rotate{display:none !important}
 .btn.fslot{width:180px;height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px}
 .btn.sym{font-size:34px;width:74px;height:74px;padding:0;line-height:1}
 #who{font-size:12px;color:#c9d4dc;display:none}
+#timer{display:none;align-self:flex-start;font-size:13px;color:#ffd27a;border-color:#a8742a}
+#timer b{font-family:ui-monospace,Consolas,monospace;font-size:15px;color:#fff1cf}
+#timer.pen{animation:penf .9s}
+@keyframes penf{0%,60%{background:rgba(160,30,20,.9)}100%{}}
+#winTime{display:none;margin:10px 0 4px;padding:10px 14px;border:1px solid #c58a2e;background:rgba(80,52,10,.45);border-radius:3px;text-align:center}
+#winTime .big{font-size:30px;font-weight:800;color:#ffd27a;font-family:ui-monospace,Consolas,monospace}
+#winTime .sm{font-size:12px;color:#e8d3a8;margin-top:2px}
+.hardTag{display:inline-block;margin-left:8px;padding:2px 8px;font-size:12px;color:#1a1206;background:#f2a33a;border-radius:2px;vertical-align:middle}
 #entry{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 55%,rgba(8,12,16,.35),rgba(8,12,16,.72))}
 #entry.on{display:flex}
 .ebox{width:440px;background:linear-gradient(180deg,#1c252e,#141b22);border:1px solid #3b4957;border-radius:4px;padding:20px 24px;box-shadow:0 24px 70px rgba(0,0,0,.6);position:relative}
@@ -215,6 +223,7 @@ body.small .cards{gap:4px}
   <div id="hud">
     <div class="hplate" id="goal"><small>현재 목표</small><span id="goalTx">…</span></div>
     <button class="hplate" id="clueBtn" title="획득한 단서 다시 보기">단서 <span class="pips"><span class="pip"></span><span class="pip"></span><span class="pip"></span></span> <span id="clueCnt" class="mono">0/3</span></button>
+    <div class="hplate" id="timer">⏱ <b>0:00</b></div>
   </div>
   <div id="clueLog" class="hplate"></div>
   <div id="hudR">
@@ -250,16 +259,17 @@ body.small .cards{gap:4px}
     <h1 id="winH"></h1>
     <p id="winP"></p>
     <div class="rec" id="winRec"></div>
+    <div id="winTime"></div>
     <div id="frag"></div>
     <button class="btn go" id="restart">다음</button>
     <div class="next" id="winNext"></div>
   </div></div>
   <div id="entry"><div class="ebox">
-    <div class="k">격리 03 · 관측소 탈출</div><h2>출입 단말 — 대원 등록</h2><div style="position:absolute;right:14px;top:12px;font-size:11px;color:#5d6f7c">버전 12.23</div>
+    <div class="k">격리 03 · 관측소 탈출</div><h2>출입 단말 — 대원 등록<span class="hardTag" id="hardTag" style="display:none">어려운 모드</span></h2><div style="position:absolute;right:14px;top:12px;font-size:11px;color:#5d6f7c">버전 12.23</div>
     <div id="eNew"><label>학번<input id="eId" inputmode="numeric" maxlength="6" placeholder="예: 10203" autocomplete="off"></label>
       <label>이름<input id="eName" maxlength="10" placeholder="이름" autocomplete="off"></label>
       <button class="btn go" id="eGo">입장하기</button><div class="emsg" id="eMsg"></div>
-      <p style="font-size:12px;color:#7f909e;margin:6px 0 0">통과한 구역은 이 기기에 저장되어 다음 시간에 이어서 할 수 있어요.</p></div>
+      <p style="font-size:12px;color:#7f909e;margin:6px 0 0">통과한 구역은 이 기기에 저장되어 다음 시간에 이어서 할 수 있어요.</p><p id="hardInfo" style="display:none;font-size:12px;color:#ffd27a;margin:6px 0 0">어려운 모드: 탈출까지 걸린 시간을 재요.<br>답을 틀릴 때마다 기록에 30초가 더해져요. 신중하게!</p></div>
     <div id="ePick" style="display:none"><p>교사용 바로 가기 — 시작할 구역을 고르세요.</p>
       <div class="row"><button class="btn go" data-room="1">1 화물실</button><button class="btn go" data-room="2">2 공기 제어실</button><button class="btn go" data-room="3">3 천체 관측실</button></div>
       <p style="font-size:12px;color:#7f909e;margin:8px 0 0">학생 기록과 상관없이 그 구역 입구에서 바로 시작해요.</p></div>
@@ -984,6 +994,7 @@ let ctrlHidden=false;function hideCtrlHint(){if(ctrlHidden)return;ctrlHidden=tru
    ========================================================= */
 let AC=null,muted=false;
 function sfx(kind){
+  if(kind==='bad'&&phase==='panel')addPen();
   if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
   const t=AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
   const env=(a,d,v=.05)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);};
@@ -1145,7 +1156,7 @@ function buildP2(){
   $('runA').onclick=()=>run('A');$('runB').onclick=()=>run('B');
   $('pkA').onclick=()=>{pick='A';sfx('click');refresh();};$('pkB').onclick=()=>{pick='B';sfx('click');refresh();};
   $('p2ok').onclick=()=>{
-    if(pick!=='B'){pick=null;refresh();msg('이 레일로는 이송 조건이 맞지 않아요. 같은 시간 동안 속력이 얼마나 늘어나는지 두 레일을 비교해 보세요. (실패 아님 — 다시 골라도 돼요)','bad');sfx('bad');return;}
+    if(pick!=='B'){pick=null;refresh();msg('이 레일로는 이송 조건이 맞지 않아요. 같은 시간 동안 속력이 얼마나 늘어나는지 두 레일을 비교해 보세요.'+(HARD?'':' (실패 아님 — 다시 골라도 돼요)'),'bad');sfx('bad');return;}
     panel.lock=true;
     msg('정답! B 레일은 마찰력이 작아서 오른쪽 방향 알짜힘이 8 − 2 = 6 N으로 더 커. 그래서 속력이 더 크게 증가해. — 화물 RC-7 이송 시작','ok');sfx('ok');
     pEl.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -2371,7 +2382,29 @@ function useDoor(){
   setTimeout(()=>{S.doorOpening=true;sfx('door');},700);
 }
 /* ---- 방 통과 · 저장 ---- */
-const SAVEKEY='gyeokri03_save_v1';
+const HARD=/[?&#]mode=hard/.test(location.search+location.hash);
+const SAVEKEY=HARD?'gyeokri03_hard_v1':'gyeokri03_save_v1';
+const PEN=30;
+function hd(){if(!SAVE)return null;if(!SAVE.hard)SAVE.hard={t:0,pen:0,done:false};return SAVE.hard;}
+function fmtT(sec){sec=Math.max(0,Math.floor(sec));const m=Math.floor(sec/60),r=sec%60;return m+':'+(r<10?'0':'')+r;}
+function fmtK(sec){sec=Math.max(0,Math.floor(sec));const m=Math.floor(sec/60),r=sec%60;return (m?m+'분 ':'')+r+'초';}
+let hardAcc=0,hardLast=0;
+function hardTick(now){
+  if(!HARD){hardLast=now;return;}
+  const raw=hardLast?Math.min(1,(now-hardLast)/1000):0;hardLast=now;const h=hd();
+  if(!h||h.done||phase==='entry'||phase==='win')return;
+  h.t+=raw;hardAcc+=raw;if(hardAcc>2){hardAcc=0;writeSave();}
+  const el=$('timer');const tx=`⏱ <b>${fmtT(h.t+h.pen*PEN)}</b>`+(h.pen?` · 실수 ${h.pen}`:'');if(el.innerHTML!==tx)el.innerHTML=tx;
+}
+function addPen(){if(!HARD)return;const h=hd();if(!h||h.done)return;h.pen++;writeSave();
+  const el=$('timer');el.classList.remove('pen');void el.offsetWidth;el.classList.add('pen');
+  setTimeout(()=>toast('실수 +'+PEN+'초 (지금까지 실수 '+h.pen+'번)',2200),700);}
+function showHardRec(n){const w=$('winTime');if(!HARD||!SAVE){w.style.display='none';return;}const h=hd();
+  const tot=h.t+h.pen*PEN;
+  if(n>=3){if(!h.done){h.done=true;h.final=tot;writeSave();}const f=h.final||tot;
+    w.innerHTML=`<div class="sm">어려운 모드 · 최종 탈출 기록</div><div class="big">${fmtK(f)}</div><div class="sm">푸는 데 걸린 시간 ${fmtK(h.t)} + 실수 ${h.pen}번 × ${PEN}초</div>`;}
+  else w.innerHTML=`<div class="sm">어려운 모드 · 지금까지 기록</div><div class="big">${fmtK(tot)}</div><div class="sm">실수 ${h.pen}번 포함 · 타이머는 다음 구역에서 이어져요</div>`;
+  w.style.display='block';}
 let SAVE=null;
 function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVEKEY)||'null');if(d&&d.id&&d.name)return d;}catch(e){}return null;}
 function writeSave(){try{localStorage.setItem(SAVEKEY,JSON.stringify(SAVE));}catch(e){}}
@@ -2426,7 +2459,7 @@ function roomClear(n){
   $('winH').textContent=ROOMINFO[n].name+' 통과!';
   $('winP').textContent=n===1?'격리문 너머 복도로 빠져나왔다. 다음 구역의 문이 보인다.':'출구 너머로 빠져나왔다. 진행 기록이 이 기기에 저장되었다.';
   $('winRec').innerHTML=ROOMINFO[n].recap.map(t=>`<div>${t}</div>`).join('');
-  showFrag(!ROOMINFO[n+1]);
+  showFrag(!ROOMINFO[n+1]);showHardRec(n);
   if(ROOMINFO[n+1]){nextRoom=n+1;$('restart').textContent='다음 구역: '+ROOMINFO[n+1].name+'으로';$('winNext').textContent='진행 기록 저장됨 — 다음 시간에는 '+ROOMINFO[n+1].name+'부터 이어서 할 수 있어요.';}
   else{nextRoom=1;$('winK').textContent='격리 03 · 모든 구역 해제';$('winH').textContent='관측소 탈출 성공!';
     $('winP').textContent='화물실, 공기 제어실, 천체 관측실을 모두 통과해 관측소를 빠져나왔다. 수고했어요, 대원!';
@@ -2443,7 +2476,7 @@ function startRoom(n,resume){
 }
 function updateWho(){const w=$('who');if(!SAVE){w.style.display='none';return;}w.style.display='block';w.textContent=`${SAVE.id} ${SAVE.name} · 통과 ${SAVE.cleared||0}/3`;}
 function showEntry(){
-  phase='entry';$('entry').classList.add('on');const sv=loadSave();
+  phase='entry';if(HARD){$('hardTag').style.display='inline-block';$('hardInfo').style.display='block';$('timer').style.display='block';}$('entry').classList.add('on');const sv=loadSave();
   if(sv){$('eNew').style.display='none';$('eCont').style.display='block';
     const nx=Math.min((sv.cleared||0)+1,3);
     $('eWho').innerHTML=`<b>${sv.id} ${sv.name}</b> 대원의 기록이 있어요.<br>통과한 구역: ${sv.cleared?Array.from({length:sv.cleared},(_,i)=>ROOMINFO[i+1].name).join(', '):'없음'}<br>${(sv.cleared||0)>=3?'세 구역을 모두 탈출했어요!':ROOMINFO[nx].name+'부터 이어서 시작해요.'+progressText(sv,nx)}`;
@@ -2453,7 +2486,7 @@ $('eGo').onclick=()=>{const id=$('eId').value.trim(),nm=$('eName').value.trim();
   if(id==='0000'){$('eNew').style.display='none';$('ePick').style.display='block';sfx('click');return;}
   if(!/^\d{3,6}$/.test(id)){$('eMsg').textContent='학번을 숫자로 입력해 주세요. (예: 10203)';return;}
   if(!nm){$('eMsg').textContent='이름을 입력해 주세요.';return;}
-  SAVE={id,name:nm,cleared:0,started:Date.now()};writeSave();updateWho();$('entry').classList.remove('on');sfx('click');startRoom(1);};
+  SAVE={id,name:nm,cleared:0,started:Date.now()};if(HARD)SAVE.hard={t:0,pen:0,done:false};writeSave();updateWho();$('entry').classList.remove('on');sfx('click');startRoom(1);};
 ['eId','eName'].forEach(k=>$(k).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('eGo').click();}}));
 $('eResume').onclick=()=>{SAVE=loadSave();updateWho();$('entry').classList.remove('on');sfx('click');
   if((SAVE.cleared||0)>=3){roomClear(3);}else startRoom(Math.min((SAVE.cleared||0)+1,3),true);};
@@ -2531,7 +2564,7 @@ initState(false);initR2(false);initR3(false);buildBG();buildWall();updateHUD();s
 let last=performance.now();
 let bgDrawn=false;
 function report(e){try{console.error(e);const b=$('errbox');b.textContent='오류: '+(e&&e.message?e.message:e)+' (사진 찍어 선생님께)';b.style.display='block';clearTimeout(report.t);report.t=setTimeout(()=>b.style.display='none',8000);}catch(_){}}
-function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+function loop(now){requestAnimationFrame(loop);try{hardTick(now);}catch(e){}const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
   try{update(dt);}catch(e){report(e);}
   const still=(phase==='panel'&&$('panel').classList.contains('on'))||phase==='win';
   if(still&&bgDrawn) return; // 뒤 화면은 마지막 그림 그대로 (느린 기기 보호)
